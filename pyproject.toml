@@ -1,0 +1,31 @@
+[project]
+name = "learn-and-make-gen-image"
+version = "0.1.0"
+description = "Oxford Flowers image generation with VAE-GAN and Latent DiT"
+readme = "README.md"
+authors = [
+    { name = "y-chan", email = "y-chan@y-chan.dev" }
+]
+requires-python = ">=3.11,!=3.13.8"
+dependencies = [
+    "datasets",
+    "jaxtyping>=0.3.11",
+    "lpips==0.1.4",
+    "numpy",
+    "pillow",
+    "pyyaml>=6",
+    "tensorboard",
+    "torch==2.11.0",
+    "torchvision>=0.20",
+    "xformers==0.0.35; (sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64')",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128", marker = "(sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64')" }
+torchvision = { index = "pytorch-cu128", marker = "(sys_platform == 'linux' and platform_machine == 'x86_64') or (sys_platform == 'win32' and platform_machine == 'AMD64')" }
+xformers = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
