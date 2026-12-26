@@ -1,0 +1,27 @@
+dataset:
+  repo: "kaiyuyue/oxford-flowers-102-captions"
+  image_size: 256
+  train_images: 7169
+  validation_images: 128
+path:
+  log_dir: "runs/vae-lsgan"
+model:
+  latent_channels: 8
+  widths: [48, 96, 128, 192]
+  discriminator_widths: [32, 64, 128, 256]
+  discriminator_strides: [2, 2, 2, 1]
+  use_lpips: true
+train:
+  manual_seed: 42
+  epochs: 500
+  warmup_epochs: 100
+  batch_size: 16
+  learning_rate: 0.0002
+  validate_epochs: 2
+  save_epochs: 100
+  loss:
+    lambda_l1: 1.0
+    lambda_kl: 0.001
+    lambda_lpips: 0.1
+    lambda_adv: 0.05
+    lambda_feature_matching: 0.1
