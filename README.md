@@ -21,3 +21,15 @@ uv run --locked python vae_train.py config/oxford_flowers_vae.yaml
 ```sh
 uv run --locked tensorboard --logdir runs --host 127.0.0.1
 ```
+
+## Latent DiT の学習
+
+Linux・Windows の x86-64 環境では、セットアップ時に CUDA 12.8 版の PyTorch と xFormers が入ります。xFormers が利用できない環境では PyTorch の SDPA を使います。
+
+VAE-GAN の学習で作成したチェックポイントを [Latent DiT の設定](config/oxford_flowers_latent_dit.yaml)の `path.vae_checkpoint` に指定します。既定値は `runs/vae-lsgan/checkpoint_500.pth` です。
+
+```sh
+uv run --locked python latent_dit_train.py config/oxford_flowers_latent_dit.yaml
+```
+
+学習済みの VAE を固定し、花の種類と色を条件として、潜在空間で Rectified Flow を学習します。

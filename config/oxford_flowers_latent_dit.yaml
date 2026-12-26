@@ -1,0 +1,23 @@
+dataset:
+  repo: "kaiyuyue/oxford-flowers-102-captions"
+  image_size: 256
+  train_images: 7169
+  validation_images: 128
+  colors: [unknown, red, pink, orange, yellow, white, purple, blue]
+path:
+  log_dir: "runs/flowers-latent-dit"
+  vae_checkpoint: "runs/vae-lsgan/checkpoint_500.pth"
+  dit_checkpoint: null
+model:
+  depth: 8
+  width: 384
+  num_heads: 4
+  num_classes: 102
+train:
+  manual_seed: 42
+  epochs: 1000
+  batch_size: 32
+  learning_rate: 0.0002
+  validate_epochs: 10
+  save_epochs: 100
+  sample_steps: 32
