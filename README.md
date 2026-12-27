@@ -33,3 +33,18 @@ uv run --locked python latent_dit_train.py config/oxford_flowers_latent_dit.yaml
 ```
 
 学習済みの VAE を固定し、花の種類と色を条件として、潜在空間で Rectified Flow を学習します。
+
+## ONNX への書き出し
+
+```sh
+uv run --locked python export_onnx.py config/oxford_flowers_latent_dit.yaml
+```
+
+設定の `path.vae_checkpoint` から VAE の構成を読み、`path.log_dir` の最新の DiT チェックポイントから両方のモデルの重みを読み込みます。`--checkpoint` で DiT のチェックポイント、`--output-dir` で出力先（既定は `runs/onnx`）を指定できます。
+
+| ファイル | 入力 | 出力 |
+| --- | --- | --- |
+| `decoder.onnx` | 潜在 `z`（float32、`[B, C, 32, 32]`） | 生の RGB `rgb`（float32、`[B, 3, 256, 256]`） |
+| `flow.onnx` | 潜在 `x_t`（float32、`[B, C, 32, 32]`）、時刻 `t`（float32、`[B]`）、花と色の ID `flower_ids`・`color_ids`（int64、`[B]`） | 速度 `v`（float32、`[B, C, 32, 32]`） |
+
+既定のモデルでは `C = 8` です。生成時はノイズを `t = 1` から `t = 0` に進め、各ステップで `x_t -= v / steps` と更新します。デコード後は `(rgb + 1) / 2` を `[0, 1]` に収めて表示します。
