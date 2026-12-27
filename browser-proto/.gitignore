@@ -1,0 +1,7 @@
+/models/
+/web/node_modules/
+/web/public/models/
+/web/profile/
+/web/*.png
+/bench-*/target/
+*.log
