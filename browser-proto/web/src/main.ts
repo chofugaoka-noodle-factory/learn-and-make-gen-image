@@ -5,7 +5,11 @@
  */
 import * as ort from "onnxruntime-web/all";
 
+declare const __MODEL_REVISIONS__: Record<string, string>;
+
 type Backend = "wasm" | "webgpu" | "webnn";
+
+const baseUrl = new URL(import.meta.env.BASE_URL, window.location.href);
 
 function getEl(id: string): HTMLElement {
   return document.getElementById(id)!;
@@ -23,11 +27,29 @@ function makeSession(buffer: ArrayBuffer, backend: Backend[]) {
 }
 
 async function loadModel(name: string): Promise<ArrayBuffer> {
-  const response = await fetch(`${import.meta.env.BASE_URL}models/${name}`);
+  const url = new URL(`models/${name}`, baseUrl);
+  const revision = __MODEL_REVISIONS__[name];
+  if (revision) url.searchParams.set("v", revision);
+
+  const cache = await globalThis.caches?.open(`flower-demo-models:${baseUrl.href}`).catch(() => undefined);
+  const cached = await cache?.match(url.href).catch(() => undefined);
+  if (cached) return cached.arrayBuffer();
+
+  const response = await fetch(url);
   if (!response.ok || response.headers.get("content-type")?.includes("text/html")) {
     throw new Error(`${name} を読み込めませんでした（HTTP ${response.status}）`);
   }
-  return response.arrayBuffer();
+
+  if (!cache) return response.arrayBuffer();
+  const save = cache.put(url.href, response.clone()).then(async () => {
+    // 新しいモデルを保存してから、同じファイルの古い版を削除する。
+    const versions = await cache.keys(url.href, { ignoreSearch: true });
+    await Promise.all(versions.filter(key => key.url !== url.href).map(key => cache.delete(key)));
+  }).catch(() => {
+    // ストレージの容量制限があっても、ダウンロード済みのモデルは使える。
+  });
+  const [bytes] = await Promise.all([response.arrayBuffer(), save]);
+  return bytes;
 }
 
 function checkBackend(backend: Backend) {
@@ -224,3 +246,7 @@ async function bench() {
 
 document.getElementById("run")!.addEventListener("click", generate);
 document.getElementById("bench")!.addEventListener("click", bench);
+
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register(new URL("sw.js", baseUrl)).catch(console.warn);
+}
