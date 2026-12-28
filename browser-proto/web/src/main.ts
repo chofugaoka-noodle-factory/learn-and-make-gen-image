@@ -9,12 +9,22 @@ declare const __MODEL_REVISIONS__: Record<string, string>;
 declare const __FLOW_PART_COUNT__: number;
 
 type Backend = "wasm" | "webgpu" | "webnn";
+type Frame = { latent: Float32Array; rgb: ImageData };
 
 const baseUrl = new URL(import.meta.env.BASE_URL, window.location.href);
 
 function getEl(id: string): HTMLElement {
   return document.getElementById(id)!;
 }
+
+const runButton = getEl("run") as HTMLButtonElement;
+const benchButton = getEl("bench") as HTMLButtonElement;
+const frameStep = getEl("frame-step") as HTMLInputElement;
+const framePosition = getEl("frame-position") as HTMLOutputElement;
+const latentCanvas = getEl("latent") as HTMLCanvasElement;
+const rgbContext = (getEl("rgb") as HTMLCanvasElement).getContext("2d")!;
+const frames: Frame[] = [];
+let totalSteps = 0;
 
 function setStatus(s: string) {
   getEl("status").textContent = s;
@@ -142,10 +152,9 @@ function drawLatent(canvas: HTMLCanvasElement, z: Float32Array) {
   canvasCtx.drawImage(tmp, 0, 0, canvas.width, canvas.height);
 }
 
-/** 再構成 RGB (3ch, 256x256) を描画 */
-function drawRgb(canvas: HTMLCanvasElement, rgb: Float32Array) {
-  const ctx = canvas.getContext("2d")!;
-  const img = ctx.createImageData(256, 256);
+/** デコーダの RGB (3ch, 256x256) を表示用の RGBA に変換する。 */
+function rgbFrame(rgb: Float32Array): ImageData {
+  const img = new ImageData(256, 256);
   for (let p = 0; p < 256 * 256; p++) {
     const base = p * 4;
     for (let c = 0; c < 3; c++) {
@@ -156,7 +165,17 @@ function drawRgb(canvas: HTMLCanvasElement, rgb: Float32Array) {
     }
     img.data[base + 3] = 255;
   }
-  ctx.putImageData(img, 0, 0);
+  return img;
+}
+
+function showFrame(step: number) {
+  const frame = frames[step];
+  if (!frame) return;
+  drawLatent(latentCanvas, frame.latent);
+  rgbContext.putImageData(frame.rgb, 0, 0);
+  frameStep.value = String(step);
+  frameStep.setAttribute("aria-valuetext", `${totalSteps} ステップ中 ${step}`);
+  framePosition.value = `${step} / ${totalSteps}`;
 }
 
 async function generate() {
@@ -171,11 +190,14 @@ async function generate() {
   const flowerIds = parseInt(flowerSel.value, 10);
   const colorIds = parseInt(colorSel.value, 10);
 
+  runButton.disabled = benchButton.disabled = frameStep.disabled = true;
+  let flow: ort.InferenceSession | undefined;
+  let decoder: ort.InferenceSession | undefined;
   try {
     checkBackend(backend);
     setStatus("モデル読み込み中…");
-    const buffer = await loadModel("flow.onnx");
-    const session = await makeSession(buffer, [backend]);
+    flow = await makeSession(await loadModel("flow.onnx"), [backend]);
+    decoder = await makeSession(await loadModel("decoder.onnx"), [backend]);
 
     // 訓練と同じ正規分布のノイズを Box-Muller 法で作る。
     const rand = mulberry32(seed);
@@ -188,35 +210,38 @@ async function generate() {
       if (i + 1 < x.length) x[i + 1] = r * Math.sin(2 * Math.PI * u2);
     }
 
-    const perStep: number[] = [];
+    frames.length = 0;
+    totalSteps = steps;
+    frameStep.max = String(steps);
+    let flowTime = 0;
+
     // LatentDiT.sample と同じく、t=1 のノイズから t=0 の画像潜在へ進む。
-    for (let step = 0; step < steps; step++) {
-      const t0 = performance.now();
+    for (let step = 0; step <= steps; step++) {
       const t = (steps - step) / steps;
-      const v = await runOnce(session, x, t, flowerIds, colorIds);
-      perStep.push(performance.now() - t0);
-      for (let i = 0; i < x.length; i++) x[i] -= v[i] / steps;
-      setStatus(`ステップ ${step + 1}/${steps}`);
-      // 進行をブラウザに反映させるため一度だけタイマースロットを空ける
+      const rgb = await runOnce(decoder, x, t, flowerIds, colorIds);
+      frames.push({ latent: x.slice(), rgb: rgbFrame(rgb) });
+      showFrame(step);
+      setStatus(`ステップ ${step}/${steps}`);
+      // 次の推論を始める前に、ブラウザに描画の機会を渡す。
       await new Promise((r) => setTimeout(r, 0));
+      if (step === steps) break;
+
+      const t0 = performance.now();
+      const v = await runOnce(flow, x, t, flowerIds, colorIds);
+      flowTime += performance.now() - t0;
+      for (let i = 0; i < x.length; i++) x[i] -= v[i] / steps;
     }
-    await session.release?.();
 
-    drawLatent(getEl("latent") as HTMLCanvasElement, x);
-
-    setStatus("デコード中…");
-    const decBuf = await loadModel("decoder.onnx");
-    const dec = await makeSession(decBuf, [backend]);
-    const rgb = await runOnce(dec, x, 0.5, flowerIds, colorIds);
-    await dec.release?.();
-    drawRgb(getEl("rgb") as HTMLCanvasElement, rgb);
-
-    const mean = perStep.reduce((s, v) => s + v, 0) / perStep.length;
     setStatus(
-      `完了: ステップあたり平均 ${mean.toFixed(2)} ms（${backend}、${steps}ステップ）`,
+      `完了: DiT 1ステップ平均 ${(flowTime / steps).toFixed(2)} ms（${backend}、${steps}ステップ）`,
     );
   } catch (e) {
     setStatus(`エラー: ${(e as Error).message}`);
+  } finally {
+    await Promise.allSettled([flow?.release(), decoder?.release()]);
+    frameStep.max = String(Math.max(0, frames.length - 1));
+    frameStep.disabled = frames.length < 2;
+    runButton.disabled = benchButton.disabled = false;
   }
 }
 
@@ -258,8 +283,16 @@ async function bench() {
   document.getElementById("results")!.innerHTML = rows.join("");
 }
 
-document.getElementById("run")!.addEventListener("click", generate);
-document.getElementById("bench")!.addEventListener("click", bench);
+frameStep.addEventListener("input", () => showFrame(frameStep.valueAsNumber));
+runButton.addEventListener("click", generate);
+benchButton.addEventListener("click", async () => {
+  runButton.disabled = benchButton.disabled = true;
+  try {
+    await bench();
+  } finally {
+    runButton.disabled = benchButton.disabled = false;
+  }
+});
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register(new URL("sw.js", baseUrl)).catch(console.warn);

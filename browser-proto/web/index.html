@@ -14,6 +14,9 @@
     td, th { border: 1px solid #ddd; padding: 4px 8px; font-size: 0.85rem; }
     button { padding: 4px 10px; margin-right: 6px; }
     label { font-size: 0.85rem; }
+    .timeline { display: grid; gap: 0.35rem; max-width: 36rem; }
+    .timeline-heading { display: flex; justify-content: space-between; font-size: 0.85rem; }
+    .timeline input { width: 100%; margin: 0; }
     #status { font-size: 0.85rem; color: #666; min-height: 1.2em; }
   </style>
 </head>
@@ -64,7 +67,14 @@
   </div>
   <div class="row">
     <figure><figcaption>潜在 z</figcaption><canvas id="latent" width="192" height="192"></canvas></figure>
-    <figure><figcaption>再構成 RGB</figcaption><canvas id="rgb" width="256" height="256"></canvas></figure>
+    <figure><figcaption>生成画像</figcaption><canvas id="rgb" width="256" height="256"></canvas></figure>
+  </div>
+  <div class="timeline">
+    <div class="timeline-heading">
+      <label for="frame-step">生成ステップ</label>
+      <output id="frame-position" for="frame-step">0 / 0</output>
+    </div>
+    <input id="frame-step" type="range" min="0" max="0" step="1" value="0" disabled />
   </div>
   <p id="status"></p>
   <div id="results"></div>
