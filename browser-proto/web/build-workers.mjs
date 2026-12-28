@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
 
-const release = "https://github.com/chofugaoka-noodle-factory/learn-and-make-gen-image/releases/download/models-vae500-dit2000/";
 const checksums = {
   "decoder.onnx": "3c5199b66153af63ce39a2c970bfae8968165c026bd913a306441ceb4ac18d32",
   "flow.onnx": "c691bf73062ade64accc11c8247723602efc9dfbc2fbe3f00783d2bddc865802",
@@ -20,7 +19,11 @@ async function readModel(name, checksum) {
     if (error.code !== "ENOENT") throw error;
   }
 
-  const response = await fetch(new URL(name, release));
+  const source = process.env.MODEL_BASE_URL;
+  if (!source) throw new Error(`Set MODEL_BASE_URL or provide a verified local copy of ${name} in public/models/`);
+  const baseUrl = new URL(source);
+  if (!baseUrl.pathname.endsWith("/")) baseUrl.pathname += "/";
+  const response = await fetch(new URL(name, baseUrl));
   if (!response.ok) throw new Error(`Download of ${name} failed (HTTP ${response.status})`);
   const bytes = Buffer.from(await response.arrayBuffer());
   if (hash(bytes) !== checksum) throw new Error(`SHA-256 mismatch for ${name}`);

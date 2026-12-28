@@ -31,4 +31,6 @@ HTTPS または localhost で公開用ビルドを開くと、ページと実行
 
 Workers Builds では GitHub リポジトリの `browser-proto` を本番ブランチにし、ルートを `browser-proto/web`、ビルドコマンドを `npm run build:workers`、デプロイコマンドを `npx wrangler deploy` に指定します。Worker 名は `learn-and-make-gen-image` です。
 
-ビルドは GitHub Release の VAE 500・DiT 2000 エポック版を SHA-256 で確認し、`dist-workers/` を生成します。DiT は静的アセットのサイズ制限に合わせて24 MiB以下に分割し、ブラウザで結合してモデル単位でキャッシュします。モデルを更新するときは、リリースの URL とチェックサムを `web/build-workers.mjs` で更新します。
+Workers Builds のビルド環境変数 `MODEL_BASE_URL` には、`decoder.onnx` と `flow.onnx` を置いた Hugging Face のディレクトリ URL（`https://huggingface.co/<owner>/<repo>/resolve/<revision>/`）を設定します。ローカルでは `web/public/models/` にある同じモデルを使えます。
+
+ビルドは VAE 500・DiT 2000 エポック版を SHA-256 で確認し、`dist-workers/` を生成します。DiT は静的アセットのサイズ制限に合わせて24 MiB以下に分割し、ブラウザで結合してモデル単位でキャッシュします。モデルを更新するときは、配布 URL と `web/build-workers.mjs` のチェックサムを更新します。
