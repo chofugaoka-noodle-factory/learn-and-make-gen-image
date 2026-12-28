@@ -19,7 +19,7 @@ export default defineConfig(async () => {
 
   const worker = await readFile(new URL("./src/service-worker.js", import.meta.url), "utf8");
   return {
-    define: { __MODEL_REVISIONS__: JSON.stringify(modelRevisions) },
+    define: { __MODEL_REVISIONS__: JSON.stringify(modelRevisions), __FLOW_PART_COUNT__: "0" },
     plugins: [{
       name: "flower-demo-offline",
       apply: "build",

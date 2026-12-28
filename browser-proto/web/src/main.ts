@@ -6,6 +6,7 @@
 import * as ort from "onnxruntime-web/all";
 
 declare const __MODEL_REVISIONS__: Record<string, string>;
+declare const __FLOW_PART_COUNT__: number;
 
 type Backend = "wasm" | "webgpu" | "webnn";
 
@@ -26,6 +27,14 @@ function makeSession(buffer: ArrayBuffer, backend: Backend[]) {
   });
 }
 
+async function fetchModel(url: URL): Promise<Response> {
+  const response = await fetch(url);
+  if (!response.ok || response.headers.get("content-type")?.includes("text/html")) {
+    throw new Error(`${url.pathname} を読み込めませんでした（HTTP ${response.status}）`);
+  }
+  return response;
+}
+
 async function loadModel(name: string): Promise<ArrayBuffer> {
   const url = new URL(`models/${name}`, baseUrl);
   const revision = __MODEL_REVISIONS__[name];
@@ -35,10 +44,15 @@ async function loadModel(name: string): Promise<ArrayBuffer> {
   const cached = await cache?.match(url.href).catch(() => undefined);
   if (cached) return cached.arrayBuffer();
 
-  const response = await fetch(url);
-  if (!response.ok || response.headers.get("content-type")?.includes("text/html")) {
-    throw new Error(`${name} を読み込めませんでした（HTTP ${response.status}）`);
-  }
+  const response = name === "flow.onnx" && __FLOW_PART_COUNT__ > 0
+    ? new Response(new Blob(await Promise.all(
+      Array.from({ length: __FLOW_PART_COUNT__ }, async (_, index) => {
+        const part = new URL(url);
+        part.pathname += `.part${index}`;
+        return (await fetchModel(part)).blob();
+      }),
+    ), { type: "application/octet-stream" }))
+    : await fetchModel(url);
 
   if (!cache) return response.arrayBuffer();
   const save = cache.put(url.href, response.clone()).then(async () => {

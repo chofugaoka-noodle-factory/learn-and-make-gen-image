@@ -1,6 +1,8 @@
 /models/
 /web/node_modules/
 /web/public/models/
+/web/dist-workers/
+/web/.wrangler/
 /web/profile/
 /web/*.png
 /bench-*/target/
