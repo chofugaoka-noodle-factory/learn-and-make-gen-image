@@ -48,3 +48,18 @@ uv run --locked python export_onnx.py config/oxford_flowers_latent_dit.yaml
 | `flow.onnx` | 潜在 `x_t`（float32、`[B, C, 32, 32]`）、時刻 `t`（float32、`[B]`）、花と色の ID `flower_ids`・`color_ids`（int64、`[B]`） | 速度 `v`（float32、`[B, C, 32, 32]`） |
 
 既定のモデルでは `C = 8` です。生成時はノイズを `t = 1` から `t = 0` に進め、各ステップで `x_t -= v / steps` と更新します。デコード後は `(rgb + 1) / 2` を `[0, 1]` に収めて表示します。
+
+## ONNX Runtime で画像を生成する
+
+```sh
+uv run --locked python onnx_infer.py --flower-id 53 --color-id 4 --seed 42
+```
+
+`runs/onnx/` に書き出した `flow.onnx` と `decoder.onnx` を CPU で実行します。
+モデルを別のディレクトリに置いた場合は `--model-dir` で指定します。
+色 ID は設定の `dataset.colors` の並びに対応し、`0` は色の指定なしです。
+`--steps` を省略すると、設定の `train.sample_steps` を使います。
+
+出力先は既定で `runs/onnx-infer/` です。
+`generated.png` が完成画像、`denoising.png` がステップごとの画像を並べたものです。
+途中経過には、初期ノイズと各ステップ後の潜在を VAE デコーダで画像に戻した結果を含めます。

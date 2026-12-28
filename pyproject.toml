@@ -13,6 +13,7 @@ dependencies = [
     "lpips==0.1.4",
     "numpy",
     "onnx>=1.18",
+    "onnxruntime>=1.23",
     "pillow",
     "pyyaml>=6",
     "tensorboard",
