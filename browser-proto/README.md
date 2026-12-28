@@ -33,6 +33,17 @@ HTTPS または localhost で公開用ビルドを開くと、ページと実行
 
 Workers Builds では GitHub リポジトリの `browser-proto` を本番ブランチにし、ルートを `browser-proto/web`、ビルドコマンドを `npm run build:workers`、デプロイコマンドを `npx wrangler deploy` に指定します。Worker 名は `learn-and-make-gen-image` です。
 
-Workers Builds のビルド環境変数 `MODEL_BASE_URL` には、`decoder.onnx` と `flow.onnx` を置いた Hugging Face のディレクトリ URL（`https://huggingface.co/<owner>/<repo>/resolve/<revision>/`）を設定します。ローカルでは `web/public/models/` にある同じモデルを使えます。
+VAE 500・DiT 2000 エポック版の ONNX を、R2 バケット `learn-and-make-gen-image-models` に置きます。バケットは非公開のまま使えます。Worker が同じオリジンの `/models/decoder.onnx` と `/models/flow.onnx` で配信し、ブラウザに保存します。
 
-ビルドは VAE 500・DiT 2000 エポック版を SHA-256 で確認し、`dist-workers/` を生成します。DiT は静的アセットのサイズ制限に合わせて24 MiB以下に分割し、ブラウザで結合してモデル単位でキャッシュします。モデルを更新するときは、配布 URL と `web/build-workers.mjs` のチェックサムを更新します。
+`browser-proto/web` で次を実行します。バケットの作成は初回のみです。
+
+```sh
+npx wrangler r2 bucket create learn-and-make-gen-image-models
+for file in decoder.onnx flow.onnx; do
+  model="public/models/$file"
+  checksum=$(shasum -a 256 "$model" | cut -d ' ' -f 1)
+  npx wrangler r2 object put "learn-and-make-gen-image-models/$checksum/$file" --file "$model" --remote
+done
+```
+
+ビルドはアプリの静的ファイルを `dist-workers/` に出力します。ONNX の取得はアクセス時に行うため、ビルド時のモデル URL や認証情報は不要です。モデルを更新するときは、新しい SHA-256 のキーで R2 にアップロードしてから `web/model-checksums.json` を更新し、デプロイします。
