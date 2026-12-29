@@ -1,7 +1,6 @@
 /**
  * ブラウザで VAE 潜在上の Rectified Flow 推論を動かし、
- * キャンバスに描画する。同じグラフを ORT-Web の WASM/WebGPU/WebNN
- * バックエンドで比較計測できる。
+ * 選択した ORT-Web バックエンドを使ってキャンバスに描画する。
  */
 import * as ort from "onnxruntime-web/all";
 
@@ -17,7 +16,6 @@ function getEl(id: string): HTMLElement {
 }
 
 const runButton = getEl("run") as HTMLButtonElement;
-const benchButton = getEl("bench") as HTMLButtonElement;
 const frameStep = getEl("frame-step") as HTMLInputElement;
 const framePosition = getEl("frame-position") as HTMLOutputElement;
 const latentCanvas = getEl("latent") as HTMLCanvasElement;
@@ -181,7 +179,7 @@ async function generate() {
   const flowerIds = parseInt(flowerSel.value, 10);
   const colorIds = parseInt(colorSel.value, 10);
 
-  runButton.disabled = benchButton.disabled = frameStep.disabled = true;
+  runButton.disabled = frameStep.disabled = true;
   let flow: ort.InferenceSession | undefined;
   let decoder: ort.InferenceSession | undefined;
   try {
@@ -232,58 +230,12 @@ async function generate() {
     await Promise.allSettled([flow?.release(), decoder?.release()]);
     frameStep.max = String(Math.max(0, frames.length - 1));
     frameStep.disabled = frames.length < 2;
-    runButton.disabled = benchButton.disabled = false;
+    runButton.disabled = false;
   }
-}
-
-async function bench() {
-  const rows: string[] = [
-    "<table><tr><th>バックエンド</th><th>1ステップ p50 (ms)</th><th>状態</th></tr>",
-  ];
-  let buffer: ArrayBuffer;
-  try {
-    buffer = await loadModel("flow.onnx");
-  } catch (e) {
-    setStatus(`エラー: ${(e as Error).message}`);
-    return;
-  }
-  for (const backend of ["wasm", "webgpu", "webnn"] as const) {
-    try {
-      checkBackend(backend);
-      const session = await makeSession(buffer, [backend]);
-      const x = new Float32Array(8 * 32 * 32).fill(0.5);
-      for (let i = 0; i < 3; i++) await runOnce(session, x, 0.5, 0, 0);
-      const N = 30;
-      const times: number[] = [];
-      for (let i = 0; i < N; i++) {
-        const t0 = performance.now();
-        await runOnce(session, x, 0.5, 0, 0);
-        times.push(performance.now() - t0);
-      }
-      await session.release?.();
-      times.sort((a, b) => a - b);
-      const p50 = times[Math.floor(N / 2)];
-      rows.push(`<tr><td>${backend}</td><td>${p50.toFixed(2)}</td><td>成功</td></tr>`);
-    } catch (e) {
-      rows.push(
-        `<tr><td>${backend}</td><td>—</td><td>${(e as Error).message.slice(0, 70)}</td></tr>`,
-      );
-    }
-  }
-  rows.push("</table>");
-  document.getElementById("results")!.innerHTML = rows.join("");
 }
 
 frameStep.addEventListener("input", () => showFrame(frameStep.valueAsNumber));
 runButton.addEventListener("click", generate);
-benchButton.addEventListener("click", async () => {
-  runButton.disabled = benchButton.disabled = true;
-  try {
-    await bench();
-  } finally {
-    runButton.disabled = benchButton.disabled = false;
-  }
-});
 
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
   navigator.serviceWorker.register(new URL("sw.js", baseUrl)).catch(console.warn);
