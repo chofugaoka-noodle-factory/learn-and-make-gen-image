@@ -3,81 +3,88 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>潜在Diffusionブラウザ・プロトタイプ</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 60rem; color: #222; }
-    h1 { font-size: 1.3rem; }
-    canvas { image-rendering: pixelated; border: 1px solid #ccc; margin: 0.5rem; }
-    .row { display: flex; gap: 1rem; flex-wrap: wrap; }
-    .card { border: 1px solid #ddd; border-radius: 8px; padding: 0.75rem; }
-    table { border-collapse: collapse; margin-top: 1rem; }
-    td, th { border: 1px solid #ddd; padding: 4px 8px; font-size: 0.85rem; }
-    button { padding: 4px 10px; margin-right: 6px; }
-    label { font-size: 0.85rem; }
-    .timeline { display: grid; gap: 0.35rem; max-width: 36rem; }
-    .timeline-heading { display: flex; justify-content: space-between; font-size: 0.85rem; }
-    .timeline input { width: 100%; margin: 0; }
-    #status { font-size: 0.85rem; color: #666; min-height: 1.2em; }
-  </style>
+  <title>花の画像生成デモ - ONNX Runtime Web</title>
+  <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
-  <h1>潜在空間のRectified Flow — ブラウザ推論</h1>
-  <div class="row">
-    <div class="card">
-      <label>ランタイム
-        <select id="runtime">
-          <option value="wasm">onnxruntime-web（WASM）</option>
-          <option value="webgpu">onnxruntime-web（WebGPU）</option>
-          <option value="webnn">onnxruntime-web（WebNN）</option>
-        </select>
-      </label>
-      <label>刻み
-        <select id="steps">
-          <option>8</option><option selected>16</option><option>32</option>
-        </select>
-      </label>
-      <label>シード
-        <input id="seed" type="number" value="1" style="width: 5rem" />
-      </label>
-      <label>花
-        <select id="flower">
-          <option value="73">rose</option>
-          <option value="53">sunflower</option>
-          <option value="72">water lily</option>
-          <option value="76">passion flower</option>
-        </select>
-      </label>
-      <label>カラー
-        <select id="color">
-          <option value="0">unknown</option>
-          <option value="1">red</option>
-          <option value="2">pink</option>
-          <option value="3">orange</option>
-          <option value="4">yellow</option>
-          <option value="5">white</option>
-          <option value="6">purple</option>
-          <option value="7">blue</option>
-        </select>
-      </label>
-      <div>
-        <button id="run">生成</button>
-        <button id="bench">ランタイム計測</button>
+  <main class="app-container">
+    <h1>花の画像生成デモ</h1>
+    <div class="backend-selector">
+      <label for="runtime">ランタイム</label>
+      <select id="runtime">
+        <option value="wasm">onnxruntime-web（WASM）</option>
+        <option value="webgpu">onnxruntime-web（WebGPU）</option>
+        <option value="webnn">onnxruntime-web（WebNN）</option>
+      </select>
+    </div>
+    <div class="input-form">
+      <div class="params-container">
+        <div class="param-group">
+          <label for="flower">花</label>
+          <select id="flower">
+            <option value="73">rose</option>
+            <option value="53">sunflower</option>
+            <option value="72">water lily</option>
+            <option value="76">passion flower</option>
+          </select>
+        </div>
+        <div class="param-group">
+          <label for="color">カラー</label>
+          <select id="color">
+            <option value="0">unknown</option>
+            <option value="1">red</option>
+            <option value="2">pink</option>
+            <option value="3">orange</option>
+            <option value="4">yellow</option>
+            <option value="5">white</option>
+            <option value="6">purple</option>
+            <option value="7">blue</option>
+          </select>
+        </div>
+        <div class="param-group">
+          <label for="steps">刻み</label>
+          <select id="steps">
+            <option>8</option><option selected>16</option><option>32</option>
+          </select>
+        </div>
+        <div class="param-group">
+          <label for="seed">シード</label>
+          <input id="seed" type="number" value="1" />
+        </div>
+      </div>
+      <div class="button-group">
+        <button id="run" class="generate-button" type="button">生成</button>
+        <button id="bench" type="button">ランタイム計測</button>
       </div>
     </div>
-  </div>
-  <div class="row">
-    <figure><figcaption>潜在 z</figcaption><canvas id="latent" width="192" height="192"></canvas></figure>
-    <figure><figcaption>生成画像</figcaption><canvas id="rgb" width="256" height="256"></canvas></figure>
-  </div>
-  <div class="timeline">
-    <div class="timeline-heading">
-      <label for="frame-step">生成ステップ</label>
-      <output id="frame-position" for="frame-step">0 / 0</output>
-    </div>
-    <input id="frame-step" type="range" min="0" max="0" step="1" value="0" disabled />
-  </div>
-  <p id="status"></p>
-  <div id="results"></div>
+    <p id="status" role="status"></p>
+    <section class="output-container" aria-label="生成結果">
+      <div class="previews">
+        <figure>
+          <figcaption>潜在 z</figcaption>
+          <canvas id="latent" width="192" height="192"></canvas>
+        </figure>
+        <figure>
+          <figcaption>生成画像</figcaption>
+          <canvas id="rgb" width="256" height="256"></canvas>
+        </figure>
+      </div>
+      <div class="timeline">
+        <div class="timeline-heading">
+          <label for="frame-step">生成ステップ</label>
+          <output id="frame-position" for="frame-step">0 / 0</output>
+        </div>
+        <input id="frame-step" type="range" min="0" max="0" step="1" value="0" disabled />
+      </div>
+    </section>
+    <div id="results"></div>
+    <footer class="site-share">
+      <a href="https://gen-image-onnx-demo.y-chan.dev/">
+        <img src="/src/site-qr.svg?no-inline" alt="" width="132" height="132" />
+        <span>スマートフォンで開く</span>
+      </a>
+    </footer>
+  </main>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
